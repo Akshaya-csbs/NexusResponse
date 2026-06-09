@@ -65,7 +65,7 @@ import {
 
 // --- Types ---
 
-type AdminSubView = 'dashboard' | 'incidents' | 'map' | 'units' | 'logs';
+type AdminSubView = 'dashboard' | 'incidents' | 'map' | 'units' | 'logs' | 'settings';
 type GuestSubView = 'checkin' | 'dashboard' | 'map' | 'instructions' | 'sos';
 type View = 'pitch' | 'admin' | 'guide' | 'simulation';
 type Scene = 'problem' | 'activation' | 'pillars' | 'outcome' | 'gcp';
@@ -79,6 +79,59 @@ const SCENE_DURATION = {
   outcome: 6000,
   gcp: 4000,
 };
+
+const MOCK_TRANSACTION_LOGS: OperationalLog[] = [
+  {
+    event: "Security Firewall Handshake",
+    source: "Sentinel Mainframe",
+    status: "success",
+    category: "security",
+    timestamp: { toDate: () => new Date(Date.now() - 1000 * 60 * 2) } // 2 mins ago
+  },
+  {
+    event: "Active Threat Route Recalculation",
+    source: "Vertex AI Engine",
+    status: "warning",
+    category: "alert",
+    timestamp: { toDate: () => new Date(Date.now() - 1000 * 60 * 5) } // 5 mins ago
+  },
+  {
+    event: "Backup Cloud Storage Synced",
+    source: "Google Cloud Sync",
+    status: "success",
+    category: "system",
+    timestamp: { toDate: () => new Date(Date.now() - 1000 * 60 * 12) } // 12 mins ago
+  },
+  {
+    event: "Room 412 Motion Detector Alert",
+    source: "Sector Alpha Sensor",
+    status: "warning",
+    category: "hardware",
+    timestamp: { toDate: () => new Date(Date.now() - 1000 * 60 * 18) } // 18 mins ago
+  },
+  {
+    event: "Emergency Response Plan Ingested",
+    source: "AI Studio Integration",
+    status: "success",
+    category: "system",
+    timestamp: { toDate: () => new Date(Date.now() - 1000 * 60 * 30) } // 30 mins ago
+  },
+  {
+    event: "Visitor Badge Checkpoint Cleared",
+    source: "West Gate Security",
+    status: "success",
+    category: "security",
+    timestamp: { toDate: () => new Date(Date.now() - 1000 * 60 * 45) } // 45 mins ago
+  },
+  {
+    event: "Thermostat Override: Server Room",
+    source: "Climate Control Bot",
+    status: "warning",
+    category: "hardware",
+    timestamp: { toDate: () => new Date(Date.now() - 1000 * 60 * 60) } // 1 hr ago
+  }
+];
+
 
 // --- Components ---
 
@@ -174,7 +227,7 @@ const SidebarContent = ({ currentView, currentSubView, setView, setSubView, acti
       </div>
 
       <div className="mt-auto pb-4 pt-2 border-t border-slate-800/50 flex flex-col gap-1 font-headline font-bold text-sm">
-        <button className="flex items-center gap-4 text-slate-400 hover:text-slate-100 px-8 py-3 transition-colors">
+        <button onClick={() => setSubView('settings')} className="flex items-center gap-4 text-slate-400 hover:text-slate-100 px-8 py-3 transition-colors">
           <Settings className="w-5 h-5" />
           <span>Settings</span>
         </button>
@@ -271,7 +324,7 @@ const AdminIncidents = () => {
   return (
   <div className="space-y-10">
     <div className="flex flex-col gap-2">
-      <h2 className="text-5xl font-headline font-extrabold tracking-tight text-on-surface">Active Incidents</h2>
+      <h2 className="text-4xl md:text-5xl font-headline font-extrabold tracking-tight text-on-surface uppercase italic pr-2 pb-1 pt-2 leading-tight">Active Incidents</h2>
       <p className="text-on-surface-variant font-medium">Monitoring ongoing threats and suppression status.</p>
     </div>
     
@@ -306,11 +359,28 @@ const AdminIncidents = () => {
 const AdminUnits = () => {
   const [units, setUnits] = useState<ResponderUnit[]>([]);
   useEffect(() => { return streamUnits(setUnits); }, []);
+
+  const handleExport = () => {
+    const csvContent = "data:text/csv;charset=utf-8," 
+      + "Unit ID,Commander,Sector,Status\n" 
+      + units.map(u => `${u.unitId},${u.commander},${u.sectorId},${u.status}`).join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "responder_units_manifest.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
   <div className="space-y-10">
-    <div className="flex flex-col gap-2">
-      <h2 className="text-5xl font-headline font-extrabold tracking-tight text-on-surface">Responder Units</h2>
-      <p className="text-on-surface-variant font-medium">Managing on-site security and emergency personnel.</p>
+    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+      <div className="flex flex-col gap-2">
+        <h2 className="text-4xl md:text-5xl font-headline font-extrabold tracking-tight text-on-surface uppercase italic pr-2 pb-1 pt-2 leading-tight">Responder Units</h2>
+        <p className="text-on-surface-variant font-medium">Managing on-site security and emergency personnel.</p>
+      </div>
+      <button onClick={handleExport} className="px-6 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-colors shadow-lg active:scale-95 shrink-0">Export Manifest</button>
     </div>
 
     <div className="bg-white rounded-[2.5rem] overflow-hidden border border-outline-variant/20 shadow-sm">
@@ -328,7 +398,7 @@ const AdminUnits = () => {
           {units.length === 0 && (
              <tr><td colSpan={5} className="px-8 py-12 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">No units deployed.</td></tr>
           )}
-          {units.map((u) => (
+          {units.slice(0, 10).map((u) => (
             <tr key={u.id || u.unitId} className="hover:bg-slate-50/50 transition-all">
               <td className="px-8 py-6 font-mono text-xs font-bold">{u.unitId}</td>
               <td className="px-8 py-6 text-sm font-bold">{u.commander}</td>
@@ -359,6 +429,19 @@ const ResourceInventoryDashboard = () => {
   useEffect(() => {
     return streamInventory(setInventory);
   }, []);
+
+  const handleExport = () => {
+    const csvContent = "data:text/csv;charset=utf-8," 
+      + "Floor Level,Linens,Safety Kits,Guest Supplies,Medical,Water\n" 
+      + inventory.map(f => `${f.floor},${f.linens},${f.safety},${f.supplies},${f.medical},${f.water}`).join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "resource_inventory_manifest.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   useEffect(() => {
     if (!isDirty && inventory.length > 0) {
@@ -433,7 +516,7 @@ const ResourceInventoryDashboard = () => {
               <h3 className="text-sm font-black uppercase tracking-widest text-slate-900 border-l-4 border-slate-900 pl-4">Floor-Wise Allocation</h3>
               <div className="flex gap-2">
                  <button onClick={() => seedDatabase()} className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest mr-2">Reset Data</button>
-                 <button className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest">Export Manifest</button>
+                 <button onClick={handleExport} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-colors active:scale-95">Export Manifest</button>
               </div>
            </div>
            
@@ -547,11 +630,17 @@ const AdminLogs = () => {
     }
   };
 
+  const displayLogs = (logs.length === 0 ? MOCK_TRANSACTION_LOGS : logs).slice().sort((a, b) => {
+    const timeA = a.timestamp?.toDate ? a.timestamp.toDate().getTime() : 0;
+    const timeB = b.timestamp?.toDate ? b.timestamp.toDate().getTime() : 0;
+    return timeB - timeA;
+  });
+
   return (
   <div className="space-y-10">
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div className="flex flex-col gap-2">
-        <h2 className="text-5xl font-headline font-extrabold tracking-tight text-on-surface uppercase italic">System Logs</h2>
+        <h2 className="text-4xl md:text-5xl font-headline font-extrabold tracking-tight text-on-surface uppercase italic pr-2 pb-1 pt-2 leading-tight">System Logs</h2>
         <p className="text-on-surface-variant font-medium">Complete transaction and activity history for NexusResponse Hub.</p>
       </div>
       {logs.length === 0 && (
@@ -580,11 +669,13 @@ const AdminLogs = () => {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-50">
-          {logs.length === 0 && (
-             <tr><td colSpan={5} className="px-8 py-12 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">No logs detected.</td></tr>
-          )}
-          {logs.map((log, i) => {
+          {displayLogs.map((log, i) => {
             const t = log.timestamp?.toDate ? log.timestamp.toDate().toLocaleString() : 'Just now';
+            let Icon = Activity;
+            if (log.category === 'security') Icon = Shield;
+            if (log.category === 'hardware') Icon = Settings;
+            if (log.category === 'alert') Icon = AlertTriangle;
+
             return (
               <tr key={log.id || i} className="hover:bg-slate-50/50 transition-all group">
                 <td className="px-8 py-6 font-mono text-[10px] font-bold text-slate-400">{t}</td>
@@ -596,7 +687,7 @@ const AdminLogs = () => {
                         log.status === 'success' ? "bg-emerald-100 text-emerald-600" :
                         "bg-slate-100 text-slate-500"
                       )}>
-                        <Activity className="w-3.5 h-3.5" />
+                        <Icon className="w-3.5 h-3.5" />
                       </div>
                       <span className="text-sm font-bold text-slate-900">{log.event}</span>
                    </div>
@@ -625,46 +716,172 @@ const AdminLogs = () => {
 );
 };
 
-const GuestCheckIn = ({ onLogin, onNavigate }: { onLogin: () => void, onNavigate: (v: GuestSubView) => void }) => (
-  <div className="flex-1 flex flex-col items-center justify-start pt-24 p-8 relative overflow-hidden bg-surface">
-    <div className="absolute top-[-10%] right-[-10%] w-[120%] h-[120%] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-surface-container-low/50 via-surface/10 to-surface pointer-events-none -z-10" />
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm space-y-12">
-      <header className="flex flex-col items-center gap-6 text-center">
-        <div className="flex items-center gap-3 text-on-surface">
-          <Shield className="w-10 h-10 text-secondary" />
-          <h1 className="font-headline font-black text-3xl tracking-tight uppercase italic">SafeStay</h1>
+const AdminSettings = () => {
+  const [settings, setSettings] = useState({
+    push: true,
+    email: true,
+    sms: true,
+    highContrast: false,
+    reduceMotion: false,
+    autoMute: false,
+    twoFactor: false,
+    autoLock: '15',
+  });
+  const [showToast, setShowToast] = useState(false);
+
+  const toggle = (key: keyof typeof settings) => {
+    setSettings(prev => ({ ...prev, [key]: !prev[key as keyof typeof prev] }));
+  };
+
+  const handleSave = () => {
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 3000);
+  };
+
+  return (
+    <div className="space-y-8 relative pb-20">
+      {showToast && (
+        <div className="absolute top-0 right-0 bg-emerald-500 text-white px-6 py-3 rounded-xl shadow-lg font-bold text-sm z-50 animate-bounce">
+          Settings successfully saved!
         </div>
-        <div className="space-y-3">
-          <h2 className="font-headline text-5xl font-extrabold tracking-tighter italic leading-none text-slate-900">Welcome<br/>back.</h2>
-          <p className="font-body text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 max-w-[240px] leading-relaxed mx-auto">
+      )}
+
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex flex-col gap-2">
+          <h2 className="text-4xl md:text-5xl font-headline font-extrabold tracking-tight text-on-surface uppercase italic pr-2 pb-1 pt-2 leading-tight">Settings</h2>
+          <p className="text-on-surface-variant font-medium">Manage system preferences, notifications, and security.</p>
+        </div>
+        <button onClick={handleSave} className="bg-slate-900 text-white px-8 py-3 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-slate-800 transition-colors shadow-xl shadow-slate-900/20 active:scale-95">
+          Save Changes
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="bg-white p-8 rounded-[2.5rem] border border-outline-variant/20 shadow-sm space-y-6">
+          <h3 className="text-xl font-headline font-bold text-slate-900 flex items-center gap-2">
+            <Zap className="w-5 h-5 text-amber-500" /> Notifications
+          </h3>
+          <div className="space-y-4">
+            <label className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">Push Notifications</span>
+              <input type="checkbox" checked={settings.push as boolean} onChange={() => toggle('push')} className="w-5 h-5 accent-slate-900 rounded" />
+            </label>
+            <label className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">Email Alerts</span>
+              <input type="checkbox" checked={settings.email as boolean} onChange={() => toggle('email')} className="w-5 h-5 accent-slate-900 rounded" />
+            </label>
+            <label className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">SMS Broadcasts</span>
+              <input type="checkbox" checked={settings.sms as boolean} onChange={() => toggle('sms')} className="w-5 h-5 accent-slate-900 rounded" />
+            </label>
+          </div>
+        </div>
+
+        <div className="bg-white p-8 rounded-[2.5rem] border border-outline-variant/20 shadow-sm space-y-6">
+          <h3 className="text-xl font-headline font-bold text-slate-900 flex items-center gap-2">
+            <Layers className="w-5 h-5 text-indigo-500" /> System Preferences
+          </h3>
+          <div className="space-y-4">
+            <label className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">High Contrast Mode</span>
+              <input type="checkbox" checked={settings.highContrast as boolean} onChange={() => toggle('highContrast')} className="w-5 h-5 accent-slate-900 rounded" />
+            </label>
+            <label className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">Reduce Motion</span>
+              <input type="checkbox" checked={settings.reduceMotion as boolean} onChange={() => toggle('reduceMotion')} className="w-5 h-5 accent-slate-900 rounded" />
+            </label>
+            <label className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">Auto-mute Siren</span>
+              <input type="checkbox" checked={settings.autoMute as boolean} onChange={() => toggle('autoMute')} className="w-5 h-5 accent-slate-900 rounded" />
+            </label>
+          </div>
+        </div>
+
+        <div className="bg-white p-8 rounded-[2.5rem] border border-outline-variant/20 shadow-sm space-y-6">
+          <h3 className="text-xl font-headline font-bold text-slate-900 flex items-center gap-2">
+            <Shield className="w-5 h-5 text-emerald-500" /> Security
+          </h3>
+          <div className="space-y-4">
+            <label className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">Two-Factor Authentication</span>
+              <input type="checkbox" checked={settings.twoFactor as boolean} onChange={() => toggle('twoFactor')} className="w-5 h-5 accent-slate-900 rounded" />
+            </label>
+            <div className="flex flex-col gap-2 p-4 bg-slate-50 rounded-2xl border border-slate-100">
+              <span className="font-bold text-sm text-slate-700">Auto-Lock Session</span>
+              <select 
+                value={settings.autoLock} 
+                onChange={(e) => setSettings(s => ({...s, autoLock: e.target.value}))}
+                className="w-full p-2 bg-white border border-slate-200 rounded-lg text-sm font-medium outline-none focus:border-slate-900"
+              >
+                <option value="5">After 5 minutes of inactivity</option>
+                <option value="15">After 15 minutes of inactivity</option>
+                <option value="30">After 30 minutes of inactivity</option>
+                <option value="never">Never</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-8 rounded-[2.5rem] border border-outline-variant/20 shadow-sm space-y-6">
+          <h3 className="text-xl font-headline font-bold text-slate-900 flex items-center gap-2">
+            <Settings className="w-5 h-5 text-slate-400" /> Advanced Data
+          </h3>
+          <div className="space-y-4">
+            <button onClick={handleSave} className="w-full text-left flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition-colors">
+              <span className="font-bold text-sm text-slate-700">Export Incident Logs (CSV)</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 bg-white px-2 py-1 rounded border border-slate-200">Export</span>
+            </button>
+            <button onClick={handleSave} className="w-full text-left flex items-center justify-between p-4 bg-red-50/50 rounded-2xl border border-red-100 cursor-pointer hover:bg-red-50 transition-colors group">
+              <span className="font-bold text-sm text-red-600">Clear Local Cache</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-red-500 bg-white px-2 py-1 rounded border border-red-200 group-hover:bg-red-600 group-hover:text-white transition-colors">Clear</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const GuestCheckIn = ({ onLogin, onNavigate }: { onLogin: () => void, onNavigate: (v: GuestSubView) => void }) => (
+  <div className="flex-1 flex flex-col items-center justify-center p-6 relative overflow-y-auto custom-scrollbar bg-surface">
+    <div className="absolute top-[-10%] right-[-10%] w-[120%] h-[120%] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-surface-container-low/50 via-surface/10 to-surface pointer-events-none -z-10" />
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm space-y-8 my-auto">
+      <header className="flex flex-col items-center gap-4 text-center">
+        <div className="flex items-center gap-3 text-on-surface">
+          <Shield className="w-8 h-8 text-secondary" />
+          <h1 className="font-headline font-black text-2xl tracking-tight uppercase italic">SafeStay</h1>
+        </div>
+        <div className="space-y-2">
+          <h2 className="font-headline text-4xl font-extrabold tracking-tighter italic leading-none text-slate-900">Welcome<br/>back.</h2>
+          <p className="font-body text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 max-w-[240px] leading-relaxed mx-auto">
             Authorized Personnel Hub
           </p>
         </div>
       </header>
       
-      <div className="bg-white border border-slate-100 p-10 rounded-[3rem] shadow-2xl shadow-slate-200/50 space-y-8 relative">
-        <div className="absolute -top-10 -right-10 w-32 h-32 bg-secondary/5 rounded-full blur-3xl" />
-        <div className="space-y-6">
+      <div className="bg-white border border-slate-100 p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 space-y-6 relative shrink-0">
+        <div className="absolute -top-8 -right-8 w-24 h-24 bg-secondary/5 rounded-full blur-2xl pointer-events-none" />
+        <div className="space-y-5">
           <div className="space-y-1">
-            <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-4">Room Number</label>
+            <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-4">Room Number</label>
             <input 
               type="text" 
               placeholder="e.g. 402" 
-              className="w-full bg-slate-100 border-none rounded-2xl py-4 px-6 text-sm font-bold focus:ring-2 focus:ring-secondary/20 transition-all"
+              className="w-full bg-slate-100 border-none rounded-2xl py-4 px-5 text-sm font-bold focus:ring-2 focus:ring-secondary/20 transition-all"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-4">Access Key</label>
+            <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-4">Access Key</label>
             <input 
               type="password" 
               placeholder="••••••••" 
-              className="w-full bg-slate-100 border-none rounded-2xl py-4 px-6 text-sm font-bold focus:ring-2 focus:ring-secondary/20 transition-all"
+              className="w-full bg-slate-100 border-none rounded-2xl py-4 px-5 text-sm font-bold focus:ring-2 focus:ring-secondary/20 transition-all"
             />
           </div>
         </div>
         <button 
           onClick={onLogin}
-          className="w-full py-6 bg-slate-950 text-white rounded-[2rem] font-headline font-black text-lg uppercase tracking-widest shadow-2xl hover:bg-slate-800 active:scale-95 transition-all italic tracking-tighter"
+          className="w-full py-5 bg-slate-950 text-white rounded-[2rem] font-headline font-black text-base uppercase tracking-widest shadow-xl hover:bg-slate-800 active:scale-95 transition-all italic tracking-tighter"
         >
           Check In
         </button>
@@ -793,9 +1010,16 @@ const GuestDashboard = ({ setSubView, activeCrisis }: { setSubView: (sv: GuestSu
 );
 };
 
-const AdminDashboard = ({ rooms, isCompact = false }: { rooms: RoomStatus[], isCompact?: boolean }) => {
+const AdminDashboard = ({ rooms, isCompact = false, setAdminView }: { rooms: RoomStatus[], isCompact?: boolean, setAdminView?: (sv: AdminSubView) => void }) => {
   const [logs, setLogs] = useState<OperationalLog[]>([]);
   const [crises, setCrises] = useState<CrisisEvent[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [crisisType, setCrisisType] = useState<'fire' | 'smoke' | 'intrusion' | 'panic'>('fire');
+  const [floor, setFloor] = useState<number>(4);
+  const [roomNumber, setRoomNumber] = useState<string>('412');
+  const [severity, setSeverity] = useState<'low' | 'medium' | 'high' | 'critical'>('critical');
+  const [description, setDescription] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   useEffect(() => {
     const unsubLogs = streamLogs(setLogs);
@@ -804,6 +1028,37 @@ const AdminDashboard = ({ rooms, isCompact = false }: { rooms: RoomStatus[], isC
   }, []);
   
   const activeAlerts = crises.filter(c => c.status === 'active').length;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      await triggerCrisis({
+        crisisType,
+        floor: Number(floor),
+        roomNumber,
+        severity,
+        description: description || `Emergency reported: ${crisisType.toUpperCase()} on floor ${floor}, room ${roomNumber}`
+      });
+      // reset form
+      setCrisisType('fire');
+      setFloor(4);
+      setRoomNumber('412');
+      setSeverity('critical');
+      setDescription('');
+      setIsModalOpen(false);
+    } catch (err) {
+      console.error("Failed to trigger incident:", err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const displayLogs = (logs.length === 0 ? MOCK_TRANSACTION_LOGS : logs).slice().sort((a, b) => {
+    const timeA = a.timestamp?.toDate ? a.timestamp.toDate().getTime() : 0;
+    const timeB = b.timestamp?.toDate ? b.timestamp.toDate().getTime() : 0;
+    return timeB - timeA;
+  });
 
   return (
   <div className={cn("flex flex-col gap-8", isCompact ? "space-y-0 gap-6" : "space-y-0")}>
@@ -825,19 +1080,20 @@ const AdminDashboard = ({ rooms, isCompact = false }: { rooms: RoomStatus[], isC
         <div className="hidden sm:flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg text-[10px] font-label font-medium text-slate-700 shadow-sm">
           <span>{new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
         </div>
-        {!isCompact && (
-          <button className="flex items-center gap-2 bg-slate-900 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-lg hover:bg-slate-800 transition-colors">
-            <Plus className="w-4 h-4" />
-            New Task
-          </button>
-        )}
+        <button 
+          onClick={() => setIsModalOpen(true)}
+          className="flex items-center gap-2 bg-slate-900 text-white px-4 py-2 sm:px-6 sm:py-3 rounded-xl text-xs sm:text-sm font-bold shadow-lg hover:bg-slate-800 transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          New Incident
+        </button>
       </div>
     </div>
 
     {/* Metric Grid */}
     <div className="grid grid-cols-12 gap-6">
       <div className={cn("col-span-12 space-y-6", isCompact ? "lg:col-span-12" : "lg:col-span-8")}>
-        <div className={cn("grid grid-cols-1 sm:grid-cols-3 gap-6", isCompact && "sm:grid-cols-3")}>
+        <div className={cn("grid grid-cols-1 gap-6", isCompact ? "sm:grid-cols-3" : (activeAlerts > 0 ? "sm:grid-cols-3" : "sm:grid-cols-2"))}>
           <div className="bg-white border border-slate-200 rounded-[2rem] p-6 shadow-sm flex flex-col gap-3">
             <div className="flex justify-between items-start">
               <span className="text-slate-500 font-label text-[10px] font-black uppercase tracking-[0.2em]">Guests</span>
@@ -857,15 +1113,17 @@ const AdminDashboard = ({ rooms, isCompact = false }: { rooms: RoomStatus[], isC
               <span className={cn("font-headline font-black text-slate-900", isCompact ? "text-3xl" : "text-5xl")}>98.2<span className="text-xl">%</span></span>
             </div>
           </div>
-          <div className={cn("bg-slate-900 text-white rounded-[2rem] p-6 shadow-2xl flex flex-col gap-3 border-l-8 transition-all", activeAlerts > 0 ? "border-error" : "border-secondary")}>
-            <div className="flex justify-between items-start">
-              <span className="text-secondary/80 font-label text-[10px] font-black uppercase tracking-[0.2em]">Pending Alerts</span>
-              <AlertTriangle className={cn("w-4 h-4", activeAlerts > 0 ? "text-error animate-pulse" : "text-secondary")} />
+          {activeAlerts > 0 && (
+            <div className={cn("bg-slate-900 text-white rounded-[2rem] p-6 shadow-2xl flex flex-col gap-3 border-l-8 transition-all", activeAlerts > 0 ? "border-error" : "border-secondary")}>
+              <div className="flex justify-between items-start">
+                <span className="text-secondary/80 font-label text-[10px] font-black uppercase tracking-[0.2em]">Pending Alerts</span>
+                <AlertTriangle className={cn("w-4 h-4", activeAlerts > 0 ? "text-error animate-pulse" : "text-secondary")} />
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className={cn("font-headline font-black text-white", isCompact ? "text-3xl" : "text-5xl")}>{activeAlerts.toString().padStart(2, '0')}</span>
+              </div>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className={cn("font-headline font-black text-white", isCompact ? "text-3xl" : "text-5xl")}>{activeAlerts.toString().padStart(2, '0')}</span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Action Panel or Map */}
@@ -897,15 +1155,32 @@ const AdminDashboard = ({ rooms, isCompact = false }: { rooms: RoomStatus[], isC
                 </div>
              </div>
              <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
-               {logs.length === 0 && <div className="p-8 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">No logs found.</div>}
-               {logs.slice(0, 5).map((log, i) => {
-                 const t = log.timestamp?.toDate ? log.timestamp.toDate().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) : 'Just now';
+               {displayLogs.slice(0, 5).map((log: any, i) => {
+                 const title = log.event || log.title || "";
+                 const subtitle = log.source || log.sub || "";
+                 const category = (log.category || log.icon || "").toLowerCase();
+                 
+                 let t = "Just now";
+                 if (log.timestamp) {
+                   if (typeof log.timestamp.toDate === 'function') {
+                     t = log.timestamp.toDate().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                   } else {
+                     const date = new Date(log.timestamp);
+                     if (!isNaN(date.getTime())) {
+                       t = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                     }
+                   }
+                 }
+
                  let Icon = Activity;
-                 if (log.category === 'security') Icon = Shield;
-                 if (log.category === 'hardware') Icon = Settings;
+                 if (category === 'security' || category === 'shield') Icon = Shield;
+                 if (category === 'hardware' || category === 'settings') Icon = Settings;
+                 if (category === 'alert' || category === 'warning' || category === 'danger') Icon = AlertTriangle;
+                 if (category === 'users' || category === 'group' || category === 'cloud') Icon = Users;
+                 if (category === 'checkcircle' || category === 'success') Icon = CheckCircle;
                  
                  return (
-                 <div key={i} className="flex gap-4 p-5 hover:bg-slate-50 transition-all rounded-[1.5rem] group cursor-pointer">
+                 <div key={i} className="flex gap-4 p-5 hover:bg-slate-50 transition-all rounded-[1.5rem] group cursor-pointer animate-fade-in">
                    <div className={cn(
                      "w-10 h-10 rounded-xl flex items-center justify-center transition-all group-hover:scale-110",
                      log.status === 'warning' ? "bg-secondary/10 text-secondary" :
@@ -914,26 +1189,199 @@ const AdminDashboard = ({ rooms, isCompact = false }: { rooms: RoomStatus[], isC
                    )}>
                      <Icon className="w-5 h-5" />
                    </div>
-                   <div className="flex-1">
+                   <div className="flex-1 text-left">
                      <div className="flex justify-between items-start">
-                       <h4 className="text-sm font-bold text-on-surface">{log.event}</h4>
-                       <span className="font-mono text-[9px] text-slate-400 font-bold">{t}</span>
+                       <h4 className="text-sm font-bold text-on-surface truncate max-w-[180px] sm:max-w-none">{title}</h4>
+                       <span className="font-mono text-[9px] text-slate-400 font-bold shrink-0">{t}</span>
                      </div>
-                     <p className="text-[11px] font-medium text-slate-500 mt-0.5">{log.source}</p>
+                     <p className="text-[11px] font-medium text-slate-500 mt-0.5">{subtitle}</p>
                    </div>
                  </div>
                )})}
              </div>
-             <button className="p-4 text-[10px] font-black uppercase tracking-[0.2em] text-on-surface border-t border-slate-100 hover:bg-slate-50 transition-colors">
+             <button 
+               onClick={() => setAdminView?.('logs')}
+               className="p-4 text-[10px] font-black uppercase tracking-[0.2em] text-on-surface border-t border-slate-100 hover:bg-slate-50 transition-colors"
+             >
                Access Transaction Logs
              </button>
           </div>
         </div>
       )}
     </div>
+
+    {/* Modal overlay */}
+    <AnimatePresence>
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsModalOpen(false)}
+            className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
+          />
+          {/* Modal Body */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            transition={{ type: "spring", duration: 0.5 }}
+            className="relative w-full max-w-lg bg-white p-8 rounded-[2.5rem] border border-outline-variant/10 shadow-2xl z-10 overflow-hidden"
+          >
+            <div className="absolute top-0 right-0 w-32 h-32 bg-secondary/5 rounded-full blur-3xl pointer-events-none" />
+            
+            <div className="flex justify-between items-start mb-6">
+              <div>
+                <h3 className="text-2xl font-headline font-black italic tracking-tighter uppercase text-slate-900">
+                  Trigger New Incident
+                </h3>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                  Engage automatic evacuation & responder protocols
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Incident Type Grid */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">
+                  Incident Type
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { type: 'fire', label: 'Fire', color: 'border-red-500 hover:bg-red-50 text-red-600', activeBg: 'bg-red-50 border-red-500 text-red-600' },
+                    { type: 'smoke', label: 'Smoke', color: 'border-orange-500 hover:bg-orange-50 text-orange-600', activeBg: 'bg-orange-50 border-orange-500 text-orange-600' },
+                    { type: 'intrusion', label: 'Intrusion', color: 'border-amber-500 hover:bg-amber-50 text-amber-600', activeBg: 'bg-amber-50 border-amber-500 text-amber-600' },
+                    { type: 'panic', label: 'Panic', color: 'border-blue-500 hover:bg-blue-50 text-blue-600', activeBg: 'bg-blue-50 border-blue-500 text-blue-600' }
+                  ].map((item) => (
+                    <button
+                      key={item.type}
+                      type="button"
+                      onClick={() => setCrisisType(item.type as any)}
+                      className={cn(
+                        "py-3 px-4 rounded-xl border text-sm font-bold transition-all text-center flex items-center justify-center gap-2 capitalize",
+                        crisisType === item.type 
+                          ? item.activeBg + " border-2" 
+                          : "border-slate-200 text-slate-600 hover:border-slate-300"
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Location Grid */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">
+                    Floor Level
+                  </label>
+                  <select
+                    value={floor}
+                    onChange={(e) => setFloor(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-secondary/20 transition-all outline-none"
+                  >
+                    {[1, 2, 3, 4, 5].map((f) => (
+                      <option key={f} value={f}>Floor {f}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">
+                    Room Number
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 412"
+                    value={roomNumber}
+                    onChange={(e) => setRoomNumber(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-secondary/20 transition-all outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Severity Selector */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">
+                  Severity
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    { val: 'low', label: 'Low', activeBg: 'bg-slate-100 text-slate-700 border-slate-400' },
+                    { val: 'medium', label: 'Medium', activeBg: 'bg-amber-100 text-amber-700 border-amber-400' },
+                    { val: 'high', label: 'High', activeBg: 'bg-orange-100 text-orange-700 border-orange-400' },
+                    { val: 'critical', label: 'Critical', activeBg: 'bg-red-100 text-red-700 border-red-500' }
+                  ].map((item) => (
+                    <button
+                      key={item.val}
+                      type="button"
+                      onClick={() => setSeverity(item.val as any)}
+                      className={cn(
+                        "py-2.5 rounded-lg border text-xs font-black uppercase tracking-wider transition-all text-center",
+                        severity === item.val
+                          ? item.activeBg + " border-2"
+                          : "border-slate-100 bg-slate-50/50 text-slate-500 hover:border-slate-200"
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Description */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">
+                  Description / Alert Message
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Enter additional situational information..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm font-medium focus:ring-2 focus:ring-secondary/20 transition-all outline-none resize-none"
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-4 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="flex-1 py-4 bg-slate-100 text-slate-700 rounded-2xl font-headline font-black text-sm uppercase tracking-widest hover:bg-slate-200 transition-all active:scale-95"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className={cn(
+                    "flex-1 py-4 bg-[#c00000] text-white rounded-2xl font-headline font-black text-sm uppercase tracking-widest shadow-lg shadow-red-500/20 hover:brightness-110 transition-all active:scale-95",
+                    isSubmitting ? "opacity-50 cursor-wait" : ""
+                  )}
+                >
+                  {isSubmitting ? 'Triggering...' : 'Trigger Incident'}
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   </div>
 );
-};
+};;
 
 const GuestGuide = ({ onBack, onNavigate, activeCrisis, roomNumber, floorNumber }: { onBack: () => void, onNavigate: (v: GuestSubView) => void, activeCrisis?: CrisisEvent, roomNumber: string, floorNumber: number }) => {
   const [steps, setSteps] = useState<EvacuationStep[] | null>(null);
@@ -1387,11 +1835,12 @@ export default function App() {
               <motion.div key={adminView} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }}>
                 {user && !user.isAnonymous ? (
                   <>
-                    {adminView === 'dashboard' && <AdminDashboard rooms={rooms} />}
+                    {adminView === 'dashboard' && <AdminDashboard rooms={rooms} setAdminView={setAdminView} />}
                     {adminView === 'incidents' && <AdminIncidents />}
                     {adminView === 'units' && <AdminUnits />}
                     {adminView === 'map' && <ResourceInventoryDashboard />}
                     {adminView === 'logs' && <AdminLogs />}
+                    {adminView === 'settings' && <AdminSettings />}
                   </>
                 ) : (
                   <AdminLogin onLoginSuccess={() => setAdminView('dashboard')} />
@@ -1412,7 +1861,7 @@ export default function App() {
                          <MapIcon className="w-4 h-4 text-secondary" />
                       </div>
                       <div className="flex-1 p-4 overflow-y-auto">
-                         <GuestFacilityMap />
+                         <GuestFacilityMap activeCrisis={activeCrisis} />
                       </div>
                    </div>
                 )}
@@ -1441,18 +1890,19 @@ export default function App() {
                   <div className="absolute top-6 right-6 md:top-8 md:right-10 flex items-center gap-2 z-10">
                      <span className="px-3 py-1 bg-slate-900 text-white text-[10px] uppercase font-black tracking-widest rounded-full">Admin View</span>
                   </div>
-                  {adminView === 'dashboard' && <AdminDashboard rooms={rooms} isCompact={true} />}
+                  {adminView === 'dashboard' && <AdminDashboard rooms={rooms} isCompact={true} setAdminView={setAdminView} />}
                   {adminView === 'incidents' && <AdminIncidents />}
                   {adminView === 'units' && <AdminUnits />}
                   {adminView === 'map' && <ResourceInventoryDashboard />}
                   {adminView === 'logs' && <AdminLogs />}
+                  {adminView === 'settings' && <AdminSettings />}
                 </div>
                 {/* Guest Side (Mobile Mockup) */}
-                <div className={cn("flex-[2] lg:max-w-[480px] flex items-center justify-center bg-slate-100 rounded-[2rem] md:rounded-[3rem] p-4 md:p-8 border border-slate-200 relative shadow-inner min-h-[600px]", simTab === 'admin' ? 'hidden lg:flex' : 'flex')}>
-                  <div className="absolute top-8 left-10 flex items-center gap-2 z-10">
+                <div className={cn("flex-[2] lg:max-w-[480px] flex items-start justify-center bg-slate-100 rounded-[2rem] md:rounded-[3rem] p-4 md:p-8 pt-20 md:pt-24 border border-slate-200 relative shadow-inner min-h-[600px]", simTab === 'admin' ? 'hidden lg:flex' : 'flex')}>
+                  <div className="absolute top-6 left-6 md:top-8 md:left-10 flex items-center gap-2 z-10">
                      <span className="px-3 py-1 bg-white text-slate-900 border border-slate-200 text-[10px] uppercase font-black tracking-widest rounded-full shadow-sm">Guest App</span>
                   </div>
-                  <div className="w-full max-w-[340px] aspect-[9/19.5] bg-surface rounded-[3.5rem] border-[12px] border-slate-950 shadow-2xl relative overflow-hidden flex flex-col ring-4 ring-slate-900/5">
+                  <div className="w-full max-w-[340px] aspect-[9/19.5] bg-surface rounded-[3.5rem] border-[12px] border-slate-950 shadow-2xl relative overflow-hidden flex flex-col ring-4 ring-slate-900/5 lg:sticky lg:top-[120px]">
                     {/* Device Polish */}
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-28 h-6 bg-slate-950 rounded-b-3xl z-50"></div>
                     <div className="flex-1 overflow-hidden relative flex flex-col bg-[#fcfdff]">
@@ -1474,7 +1924,7 @@ export default function App() {
                         {guestView === 'instructions' && <GuestGuide onBack={() => setGuestView('dashboard')} onNavigate={setGuestView} activeCrisis={activeCrisis} roomNumber="412" floorNumber={4} />}
                         {guestView === 'map' && (
                            <div className="flex-1 p-4 bg-[#fcfdff] overflow-y-auto custom-scrollbar">
-                              <GuestFacilityMap />
+                              <GuestFacilityMap activeCrisis={activeCrisis} />
                            </div>
                         )}
                         {guestView === 'sos' && (

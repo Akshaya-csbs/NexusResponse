@@ -194,10 +194,15 @@ export const updateFloorInventory = async (floorId: string, data: Partial<FloorI
 
 export const seedDatabase = async () => {
   try {
+    // Clear existing units to prevent duplicates
+    const qUnits = query(collection(db, 'units'));
+    const snapUnits = await getDocs(qUnits);
+    await Promise.all(snapUnits.docs.map(d => deleteDoc(d.ref)));
+
     const units = [
       { unitId: 'ALPHA-01', commander: 'Vance R.', sectorId: 'Sector G', status: 'active' },
       { unitId: 'BRAVO-02', commander: 'Chen M.', sectorId: 'North Wing', status: 'patrol' },
-      { unitId: 'CHARLIE-03', commander: 'Smith J.', sectorId: 'Main Lobby', status: 'standby' },
+      { id: 'charlie-03', unitId: 'CHARLIE-03', commander: 'Smith J.', sectorId: 'Main Lobby', status: 'standby' },
       { unitId: 'DELTA-04', commander: 'Lopez K.', sectorId: 'Sector B', status: 'evacuating' }
     ];
     for (const u of units) {
