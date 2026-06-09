@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const apiKey = process.env.GEMINI_API_KEY || 'dummy_key_waiting_for_vercel_config';
+const ai = new GoogleGenAI({ apiKey });
 
 export interface EvacuationStep {
   id: number;
